@@ -2,12 +2,12 @@
 
 ## Painel de execução
 
-**Em andamento — implantação inicial do repositório público.**
+**Concluída — repositório público e primeira release verificados.**
 
 | Etapa | Status | Tarefas | Verificações |
 | --- | --- | --- | --- |
 | 1 · Base Git e agentes | 🟢 | 01:🟢 · 02:🟢 · 03:🟢 | 🟢 2/2 |
-| 2 · Publicação | 🟡 | 01:🟢 · 02:⚪ · 03:⚪ | 🟡 1/3 |
+| 2 · Publicação | 🟢 | 01:🟢 · 02:🟢 · 03:🟢 | 🟢 3/3 |
 
 ## Objetivo e critérios
 
@@ -27,3 +27,7 @@ Publicar a IDE existente com histórico rastreável e um fluxo de contribuição
 Em 05/12/2026 a IDE tinha 107 testes aprovados, build e QA desktop validados. O GitHub não tinha branches ou tags. Escopo inicial de distribuição por código-fonte. Instalação empacotada, regras administrativas de proteção da branch e publicação no npm ficam fora desta entrega.
 
 01 aprovada. Índice e histórico revisados, identificadores de chats preservados apenas no armazenamento local e hooks ativos. 02 T01 aprovada. npm run verify concluiu tipos e build. O teste de junção pulado no sandbox passou na repetição completa com 111/111. Notas da versão 0.1.0 validadas.
+
+02 T02 aprovada no [CI da main](https://github.com/leonardopaim/ide-vb6/actions/runs/47581491115). A tag anotada v0.1.0 aponta para o commit 1859b8c, confirmado no remoto.
+
+02 T03 aprovada. O [workflow da tag](https://github.com/leonardopaim/ide-vb6/actions/runs/47581593969) validou a origem e a versão, rodou as verificações no Windows e publicou a [release v0.1.0](https://github.com/leonardopaim/ide-vb6/releases/tag/v0.1.0). A API pública confirmou que a versão é definitiva e que as notas coincidem com o changelog.

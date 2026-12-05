@@ -3,8 +3,8 @@
 Etapa 2 após 01. Cobre FR-003, NFR-001 e NFR-002 do [painel](README.md). Reservar CI, main, tag e GitHub Release ao orquestrador. Não sobrescrever referências existentes.
 
 - [x] T01 Validar a versão do pacote, notas, testes, tipos e build.
-- [ ] T02 Publicar main e verificar o CI no GitHub.
-- [ ] T03 Criar e enviar a tag anotada no commit aprovado e verificar a publicação.
+- [x] T02 Publicar main e verificar o CI no GitHub.
+- [x] T03 Criar e enviar a tag anotada no commit aprovado e verificar a publicação.
 
 | Dado | Quando | Então | Verificação |
 | --- | --- | --- | --- |
