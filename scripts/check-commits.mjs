@@ -15,7 +15,9 @@ if (import.meta.main) {
     console.error(id + ' — use Conventional Commits. Exemplo: fix(editor): preserva a seleção')
     process.exitCode = 1
   }
-  if (mode === '--message' && value) {
+  if (mode === '--pr') {
+    check(process.env.PR_TITLE ?? '', 'Título do PR')
+  } else if (mode === '--message' && value) {
     const title = readFileSync(value, 'utf8').split(/\r?\n/, 1)[0]
     if (!/^Merge (branch|remote-tracking branch|pull request|tag) /.test(title)) check(title, 'Título inválido')
   } else if (mode === '--history') {

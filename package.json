@@ -2,17 +2,23 @@
   "name": "ide-vb",
   "version": "0.1.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leonardopaim/ide-vb6.git"
+  },
   "type": "module",
   "main": "out/main/index.js",
   "engines": {
     "node": ">=24.0.0"
   },
   "scripts": {
+    "git:setup": "git config --local core.hooksPath .githooks",
+    "verify": "npm test && npm run typecheck && npm run build",
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
     "build": "electron-vite build",
     "typecheck": "vue-tsc --noEmit",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test tests/*.test.ts scripts/*.test.mjs"
   },
   "dependencies": {
     "monaco-editor": "0.58.0",
