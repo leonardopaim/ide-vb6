@@ -51,6 +51,17 @@ A IDE reconhece `Sub`, `Function` e `Property Get`, `Let` e `Set`, inclusive com
 
 A navegação usa o rascunho atual da aba em memória. Ela não consulta metadados de bibliotecas COM, não gera código de eventos e não grava arquivos.
 
+## Ir para definição e voltar
+
+1. Posicione o cursor sobre um nome no editor e pressione **F12** ou clique em **Ir para definição**. Se a busca for completa e encontrar um único destino, a IDE vai ao início da declaração e abre o fonte se necessário.
+2. Em um grupo `.vbg`, use **Escopo da definição** para escolher um projeto ou **Todos os projetos**. A opção inicial, **Projeto da aba ativa**, usa o projeto pelo qual a aba foi aberta. A escolha vale até trocar de projeto ou grupo. Em um `.vbp` avulso, a busca usa o único projeto e o seletor fica oculto. Um mesmo fonte referenciado por vários projetos é analisado uma vez por consulta.
+3. Em **Escolher definição**, confira o projeto, o arquivo, o tipo e a linha de cada destino. Clique na opção desejada ou use **↑** e **↓** e confirme com **Enter**. Se algum fonte estiver ilegível, a IDE avisa e exige escolha mesmo que só haja um resultado. Use **Esc** ou **Cancelar** para fechar a lista e voltar ao editor. Durante a leitura, use **Cancelar busca** ou **Esc** com o foco no editor ou na barra de navegação.
+4. Pressione **Alt+←** com o foco no editor ou clique em **Voltar** para restaurar a seleção, o cursor e a rolagem de antes do último salto. Cada retorno consome uma origem válida, inclusive dentro da mesma aba. A IDE guarda até 50 origens em memória e ignora as de abas fechadas, editadas ou reinterpretadas. Ao trocar de projeto ou grupo, o histórico é limpo.
+
+A busca textual ignora diferenças de maiúsculas e minúsculas e considera rotinas, acessores `Property Get`, `Let` e `Set`, parâmetros, variáveis, constantes, `Type`, `Enum`, seus membros e nomes de componentes declarados em `VB_Name`. Para nomes sem qualificador, as declarações locais à rotina têm prioridade, seguidas pelas do componente. `Private` fica restrito ao componente que declara o nome e `Friend` ao projeto de origem. A busca pode reunir declarações de vários ramos de compilação condicional e se limita aos fontes do catálogo. Bibliotecas COM e vinculação tardia ficam fora da resolução.
+
+A IDE consulta os rascunhos atuais das abas abertas e lê os demais fontes sob demanda. A navegação preserva os arquivos em disco, as alterações pendentes e o histórico de desfazer e refazer.
+
 ## Pesquisar e substituir no projeto
 
 Clique em **Pesquisar** ou pressione **Ctrl+Shift+F** para abrir o painel de pesquisa. Use **Substituir** ou **Ctrl+Shift+H** para mostrar também o campo **Reposição**. No Monaco, **Ctrl+F** e **Ctrl+H** continuam pesquisando e substituindo na aba ativa.
@@ -103,5 +114,7 @@ O [pacote de abas e Salvar todos](spec/abas-e-salvar-todos/README.md) contém os
 O [pacote de pesquisa e substituição](spec/pesquisa-e-substituicao/README.md) reúne os requisitos, e a [matriz de validação da pesquisa](spec/pesquisa-e-substituicao/05-validacao-integrada.md) descreve os cenários desktop com um grupo VB6 descartável.
 
 O [pacote de navegação por procedimentos](spec/navegacao-por-procedimentos/README.md) reúne os requisitos. A [matriz de validação da navegação](spec/navegacao-por-procedimentos/05-validacao-integrada.md) cobre os saltos, os atalhos e a preservação dos fontes em um projeto VB6 descartável.
+
+A [matriz de validação de Ir para definição](spec/ir-para-definicao/05-qa.md) descreve a amostra VB6 e os cenários de escopo, ambiguidades, retorno e regressão dos atalhos.
 
 O [pacote de edição e salvamento](spec/edicao-e-salvamento/README.md) contém os requisitos e o roteiro de validação. O [pacote do explorador](spec/explorador-vb6/README.md) registra a entrega inicial. Para novas mudanças, siga o [fluxo de trabalho do projeto](AGENTS.md).
