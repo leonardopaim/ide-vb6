@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openWorkspace } from '../src/main/vb6-project.ts'
@@ -8,7 +8,8 @@ import { buildExe, compilerPath, configureCompiler } from '../src/main/vb6-build
 import { buildTarget } from '../src/shared/build-target.ts'
 
 async function fixture() {
-  const dir = await mkdtemp(join(tmpdir(), 'ide vb6 & build-'))
+  // O TEMP do Windows pode conter um alias. O seletor exige o caminho canônico.
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'ide vb6 & build-')))
   const exe = join(dir, 'VB6.EXE')
   const project = join(dir, 'Teste & A.vbp')
   const group = join(dir, 'Teste.vbg')
