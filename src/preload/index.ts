@@ -3,6 +3,9 @@ import { inspectSourceChannel } from '../shared/search.ts'
 import type { EditingWorkspaceApi } from '../shared/workspace.ts'
 
 const workspace: EditingWorkspaceApi = {
+  compilerPath: () => ipcRenderer.invoke('vb6:compiler'),
+  chooseCompiler: () => ipcRenderer.invoke('vb6:choose'),
+  buildExe: id => ipcRenderer.invoke('vb6:make', id),
   openWorkspace: () => ipcRenderer.invoke('workspace:open'),
   readSource: (id, interpretation) => ipcRenderer.invoke('workspace:read-source', id, interpretation),
   inspectSource: (id) => ipcRenderer.invoke(inspectSourceChannel, id),

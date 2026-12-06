@@ -7,12 +7,16 @@ import { inspectSourceChannel } from '../shared/search.ts'
 import { replaceSource } from './source-replacement.ts'
 import { SourceStore, validRequest } from './source-store.ts'
 import { openWorkspace } from './vb6-project.ts'
+import { buildExe, compilerPath, configureCompiler } from './vb6-build.ts'
+import { buildTarget } from '../shared/build-target.ts'
 
 function connectWorkspace(window: BrowserWindow): void {
   const contents = window.webContents
   const sources = new Map<string, string>()
   let store = new SourceStore(replaceSource)
   let picking = false
+  let target: ReturnType<typeof buildTarget>
+  const data = app.getPath('userData')
   let writes = 0
   let pending: { token: string; action: 'close' | 'reload' } | undefined
 
@@ -21,6 +25,7 @@ function connectWorkspace(window: BrowserWindow): void {
   }
 
   function resetCatalog(): void {
+    target = undefined
     sources.clear()
     store = new SourceStore(replaceSource)
     pending = undefined
@@ -40,10 +45,46 @@ function connectWorkspace(window: BrowserWindow): void {
       const workspace = await openWorkspace(result.filePaths[0])
       authorize(event)
       resetCatalog()
+      target = buildTarget(workspace)
       for (const project of workspace.projects) {
         for (const source of project.files) sources.set(source.id, source.path)
       }
       return workspace
+    } finally {
+      picking = false
+    }
+  })
+
+  contents.ipc.handle('vb6:compiler', event => {
+    authorize(event)
+    return compilerPath(data)
+  })
+
+  contents.ipc.handle('vb6:choose', async event => {
+    authorize(event)
+    if (picking || writes || pending) return null
+    picking = true
+    try {
+      const result = await dialog.showOpenDialog(window, {
+        title: 'Selecione o VB6.EXE da instalação original confiável',
+        properties: ['openFile'], filters: [{ name: 'Visual Basic 6', extensions: ['exe'] }],
+      })
+      if (result.canceled) return null
+      authorize(event)
+      return await configureCompiler(data, result.filePaths[0])
+    } finally {
+      picking = false
+    }
+  })
+
+  contents.ipc.handle('vb6:make', async (event, id: unknown) => {
+    authorize(event)
+    if (!target || target.build.id !== id || picking || writes || pending || process.platform !== 'win32') {
+      throw Error('Projeto indisponível para compilação.')
+    }
+    picking = true
+    try {
+      return await buildExe(data, target)
     } finally {
       picking = false
     }

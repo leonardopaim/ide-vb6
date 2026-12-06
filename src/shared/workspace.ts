@@ -10,6 +10,7 @@ export interface SourceFile {
 }
 
 export interface Project {
+  build?: { id: string; revision: string }
   name: string
   path: string
   startup: boolean
@@ -68,6 +69,9 @@ export type SaveResult =
   | SaveFailure
 
 export interface EditingWorkspaceApi extends WorkspaceApi {
+  compilerPath(): Promise<string | null>
+  chooseCompiler(): Promise<string | null>
+  buildExe(id: string): Promise<string>
   readSource(id: string, interpretation?: Interpretation): Promise<SourceDocument>
   inspectSource(id: string): Promise<SearchSource>
   saveSource(request: SaveRequest): Promise<SaveResult>

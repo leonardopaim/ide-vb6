@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, s
 import type { editor } from 'monaco-editor/editor/editor.api.js'
 import type { Interpretation, SourceEol, SourceFile, Workspace } from '../../shared/workspace.ts'
 import CodeViewer from './CodeViewer.vue'
+import { buildTarget } from '../../shared/build-target.ts'
 import type { DraftChoice } from './document-state.ts'
 import { saveTabs } from './save-tabs.ts'
 import SearchPanel from './SearchPanel.vue'
@@ -21,6 +22,10 @@ const eolLabels: Record<SourceEol, string> = {
 }
 
 const workspace = shallowRef<Workspace>()
+const compiler = ref<string | null>(null)
+const building = ref(false)
+const buildMessage = ref('')
+const target = computed(() => workspace.value && buildTarget(workspace.value))
 const session = createTabSession((id, interpretation) => window.workspace.readSource(id, interpretation))
 const transitioning = ref(false)
 const closing = ref(false)
@@ -63,7 +68,7 @@ const activeSourceError = computed(() => sourceError.value || (active.value && r
 const projectCount = computed(() => workspace.value?.projects.length ?? 0)
 const fileCount = computed(() => workspace.value?.projects.reduce((count, project) => count + project.files.length, 0) ?? 0)
 const hasIssues = computed(() => Boolean(workspace.value?.issues.length))
-const locked = computed(() => transitioning.value || closing.value || search.applying.value)
+const locked = computed(() => building.value || transitioning.value || closing.value || search.applying.value)
 const tabSelectionBlocked = computed(() => locked.value || search.navigating.value || searchPreview.value !== null)
 const saveBlocked = computed(() => tabSelectionBlocked.value || saving.value)
 const transitionBlocked = computed(() => saveBlocked.value || loading.value)
@@ -178,6 +183,7 @@ function openWorkspace(): Promise<void> {
       search.reset()
       session.clear()
       workspace.value = result
+      buildMessage.value = ''
       searchCatalog.value++
       sourceError.value = ''
       reopenErrors.clear()
@@ -291,7 +297,33 @@ function onShortcut(event: KeyboardEvent): void {
   else saveActive()
 }
 
+async function compile(configureOnly = false): Promise<void> {
+  const project = target.value
+  if (transitionBlocked.value || (!configureOnly && (!project || pendingCount.value))) return
+  building.value = true
+  buildMessage.value = ''
+  try {
+    if (configureOnly || !compiler.value) {
+      const path = await window.workspace.chooseCompiler()
+      if (!path) {
+        buildMessage.value = 'Seleção cancelada.'
+        return
+      }
+      compiler.value = path
+    }
+    if (configureOnly || !project || pendingCount.value || target.value !== project) return
+    buildMessage.value = 'Compilando ' + project.name + '…'
+    const output = await window.workspace.buildExe(project.build.id)
+    buildMessage.value = 'EXE gerado em ' + output
+  } catch (error) {
+    buildMessage.value = formatError(error)
+  } finally {
+    building.value = false
+  }
+}
+
 onMounted(() => {
+  void window.workspace.compilerPath().then(path => { compiler.value ??= path })
   mounted = true
   removeCloseListener = window.workspace.onCloseRequested((token) => void onCloseRequested(token))
   window.addEventListener('keydown', onShortcut, true)
@@ -346,6 +378,20 @@ onBeforeUnmount(() => {
     <div class="workbench">
       <aside class="explorer" aria-labelledby="explorer-title">
         <h2 id="explorer-title">Explorador</h2>
+        <section class="build-tools" aria-label="Compilação VB6">
+          <div>
+            <button class="open-button" data-testid="build-exe" type="button"
+              :disabled="transitionBlocked || !target || !!pendingCount" @click="compile()">Gerar EXE</button>
+            <button class="secondary-button" data-testid="choose-compiler" type="button"
+              :disabled="transitionBlocked" :title="compiler || 'Selecionar VB6.EXE'"
+              aria-label="Configurar caminho do VB6.EXE" @click="compile(true)">VB6.EXE…</button>
+          </div>
+          <small v-if="workspace && !target">Abra um projeto EXE ou um grupo com projeto inicial EXE válido.</small>
+          <small v-else-if="pendingCount">Salve as alterações antes de compilar.</small>
+          <small v-else-if="target" :title="target.path">{{ target.name }}</small>
+          <details v-if="compiler"><summary>Compilador</summary>{{ compiler }}</details>
+          <p v-if="buildMessage" role="status" data-testid="build-status">{{ buildMessage }}</p>
+        </section>
         <p v-if="!workspace" class="aside-note">Nenhum projeto aberto.</p>
 
         <template v-else>
