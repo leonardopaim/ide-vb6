@@ -25,7 +25,18 @@ Com o foco na barra de abas, use **←** e **→** para alternar, **Home** e **E
 
 Se uma gravação falhar durante o lote, a IDE continua com os outros arquivos. O resultado mostra os arquivos pendentes e o motivo de cada falha. Clique no caminho para ativar a aba correspondente. Corrija o problema e use **Salvar** na aba ou **Salvar todos** para tentar novamente com as pendências atuais. As gravações anteriores permanecem no disco. Edições feitas durante o lote continuam pendentes quando forem diferentes da versão gravada.
 
-A escrita é restrita aos fontes do catálogo ativo. Manifestos `.vbp` e `.vbg` e recursos binários, como `.frx` e `.ctx`, ficam intactos. O aplicativo permite edição textual dos blocos de designer. Criação de arquivos, **Salvar como**, gravação automática, designer visual e compilação VB6 ficam fora do escopo.
+O editor grava apenas fontes do catálogo ativo. Manifestos `.vbp` e `.vbg` e recursos binários, como `.frx` e `.ctx`, ficam intactos. O aplicativo permite edição textual dos blocos de designer. Criação de fontes, **Salvar como**, gravação automática e designer visual ficam fora do escopo.
+
+## Gerar EXE no Windows
+
+Use uma instalação confiável e licenciada do Visual Basic 6 original, com as referências, bibliotecas e controles do projeto disponíveis. Compile apenas projetos confiáveis. O compilador externo roda com as permissões do usuário.
+
+1. No Explorador, clique em **VB6.EXE…** e selecione o executável da instalação. Expanda **Compilador** para conferir o caminho. A opção fica salva no perfil local e pode ser trocada pelo mesmo botão. Se o arquivo mudar, selecione-o novamente.
+2. Abra um projeto `.vbp` do tipo `Exe` ou um grupo `.vbg` com um único projeto inicial desse tipo. Confira o nome acima da árvore. O grupo não recompila as dependências.
+3. Salve os rascunhos que deseja incluir. Com alterações pendentes, **Gerar EXE** fica desativado. O comando usa os arquivos em disco.
+4. Clique em **Gerar EXE**. Se ainda faltar configurar o compilador, escolha-o na janela que abrir. A IDE chama `/MAKE` com limite de dez minutos. Cada tentativa recebe uma pasta nova `VB6-*` no diretório de dados da IDE. Copie o caminho exibido no resultado para localizar o EXE ou o relatório `build.log`, se produzido. A IDE não executa o binário.
+
+Para homologar na máquina com VB6, use uma cópia do projeto e de suas dependências. Verifique o projeto inicial, o relatório, o EXE gerado e a integridade dos fontes antes de usar o resultado. Consulte a [spec de compilação](spec/gerar-exe/README.md).
 
 ## Navegar por objetos e procedimentos
 

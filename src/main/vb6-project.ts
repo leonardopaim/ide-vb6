@@ -1,6 +1,6 @@
 import { open } from 'node:fs/promises'
 import { basename, dirname, extname, resolve, sep } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { Interpretation, Project, SourceFile, SourceKind, VbText, Workspace, WorkspaceIssue } from '../shared/workspace.ts'
 import { decodeSource, decodeVbText } from './source-format.ts'
 import type { DecodedSource } from './source-format.ts'
@@ -57,7 +57,7 @@ function manifestEntries(text: string): [string, string][] {
   const entries: [string, string][] = []
   for (const line of text.split(/\r\n|\n|\r/)) {
     if (line.trimStart().startsWith('[')) break
-    const match = /^\s*([a-z]+)\s*=\s*(.*)$/i.exec(line)
+    const match = /^\s*([a-z][a-z0-9]*)\s*=\s*(.*)$/i.exec(line)
     if (match) entries.push([match[1].toLowerCase(), match[2]])
   }
   return entries
@@ -90,7 +90,14 @@ function parseProject(path: string, text: string, startup: boolean, issues: Work
     }
   }
   const name = entries.find(([key]) => key === 'name')?.[1] ?? ''
-  return { name: unquote(name) || basename(path, extname(path)), path, startup, files }
+  const types = entries.filter(([key]) => key === 'type')
+  const outputs = entries.filter(([key]) => key === 'exename32' || key === 'exename')
+  const output = unquote(outputs[0]?.[1] ?? basename(path, extname(path)) + '.exe')
+  const safe = /^[^<>:"/\\|?*\x00-\x1f]+\.exe$/i.test(output) &&
+    !/^(?:con|prn|aux|nul|com\d|lpt\d)\./i.test(output)
+  const build = types.length === 1 && /^exe$/i.test(types[0][1].trim()) && outputs.length <= 1 && safe
+    ? { id: randomUUID(), revision: createHash('sha256').update(text).digest('hex') } : undefined
+  return { name: unquote(name) || basename(path, extname(path)), path, startup, files, build }
 }
 
 function describeError(error: unknown): string {
