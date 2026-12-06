@@ -77,6 +77,10 @@ button:disabled { opacity: .6; cursor: default; }
 .toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
 kbd { color: #a8c9bb; font-size: 11px; }
 
+@media (max-width: 800px) {
+  .toolbar-actions kbd { display: none; }
+}
+
 .secondary-button {
   flex-shrink: 0;
   min-height: 32px;
@@ -118,6 +122,20 @@ kbd { color: #a8c9bb; font-size: 11px; }
   font-weight: 650;
   color: var(--muted);
 }
+
+.build-tools {
+  margin: 0 6px 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.build-tools > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.build-tools button { font-size: 13px; padding-inline: 9px; }
+.build-tools small, .build-tools details { font-size: 12px; color: var(--muted); }
+.build-tools summary { cursor: pointer; }
+.build-tools p { margin: 0; font-size: 13px; user-select: text; }
 
 .workspace-heading {
   margin: 0 8px 8px;
@@ -287,3 +305,9 @@ kbd { color: #a8c9bb; font-size: 11px; }
 }
 .draft-files li + li { margin-top: 4px; }
 .dialog-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+@media (max-height: 550px) {
+  .workbench { min-height: min(16rem, 55vh); }
+  .editor-pane { overflow: auto; }
+  .code-viewer { min-height: 4.5rem; }
+}

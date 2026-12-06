@@ -25,7 +25,31 @@ Com o foco na barra de abas, use **←** e **→** para alternar, **Home** e **E
 
 Se uma gravação falhar durante o lote, a IDE continua com os outros arquivos. O resultado mostra os arquivos pendentes e o motivo de cada falha. Clique no caminho para ativar a aba correspondente. Corrija o problema e use **Salvar** na aba ou **Salvar todos** para tentar novamente com as pendências atuais. As gravações anteriores permanecem no disco. Edições feitas durante o lote continuam pendentes quando forem diferentes da versão gravada.
 
-A escrita é restrita aos fontes do catálogo ativo. Manifestos `.vbp` e `.vbg` e recursos binários, como `.frx` e `.ctx`, ficam intactos. O aplicativo permite edição textual dos blocos de designer. Criação de arquivos, **Salvar como**, gravação automática, designer visual e compilação VB6 ficam fora do escopo.
+O editor grava apenas fontes do catálogo ativo. Manifestos `.vbp` e `.vbg` e recursos binários, como `.frx` e `.ctx`, ficam intactos. O aplicativo permite edição textual dos blocos de designer. Criação de fontes, **Salvar como**, gravação automática e designer visual ficam fora do escopo.
+
+## Gerar EXE no Windows
+
+Use uma instalação confiável e licenciada do Visual Basic 6 original, com as referências, bibliotecas e controles do projeto disponíveis. Compile apenas projetos confiáveis. O compilador externo roda com as permissões do usuário.
+
+1. No Explorador, clique em **VB6.EXE…** e selecione o executável da instalação. Expanda **Compilador** para conferir o caminho. A opção fica salva no perfil local e pode ser trocada pelo mesmo botão. Se o arquivo mudar, selecione-o novamente.
+2. Abra um projeto `.vbp` do tipo `Exe` ou um grupo `.vbg` com um único projeto inicial desse tipo. Confira o nome acima da árvore. O grupo não recompila as dependências.
+3. Salve os rascunhos que deseja incluir. Com alterações pendentes, **Gerar EXE** fica desativado. O comando usa os arquivos em disco.
+4. Clique em **Gerar EXE**. Se ainda faltar configurar o compilador, escolha-o na janela que abrir. A IDE chama `/MAKE` com limite de dez minutos. Cada tentativa recebe uma pasta nova `VB6-*` no diretório de dados da IDE. Copie o caminho exibido no resultado para localizar o EXE ou o relatório `build.log`, se produzido. A IDE não executa o binário.
+
+Para homologar na máquina com VB6, use uma cópia do projeto e de suas dependências. Verifique o projeto inicial, o relatório, o EXE gerado e a integridade dos fontes antes de usar o resultado. Consulte a [spec de compilação](spec/gerar-exe/README.md).
+
+## Navegar por objetos e procedimentos
+
+Com um fonte aberto, use a barra acima do código ou abra a lista rápida.
+
+1. Na barra, escolha um **Objeto** para filtrar os destinos. Use **Tab** para passar de **Objeto** a **Procedimento** e a **Ir**. Ao escolher um procedimento, o cursor vai para o início do identificador e o foco volta ao editor. O botão **Ir** leva novamente ao destino selecionado. A barra acompanha a posição do cursor.
+2. Com o foco no editor, pressione **Ctrl+Shift+O**. A lista **Ir para procedimento** reúne as rotinas da aba ativa, independentemente do objeto escolhido na barra. Digite parte do nome da rotina, do objeto ou do tipo de procedimento. Use **↑** e **↓** para percorrer os resultados e **Enter** para ir à declaração. Use **Esc** para cancelar e voltar ao foco anterior, preservando a posição, a seleção e a rolagem. **Ctrl+O** continua abrindo projetos e grupos.
+
+**(Geral)** reúne as rotinas sem associação a um evento e oferece **(Declarações)** para ir ao início das declarações. Nos demais objetos, a lista mostra os eventos implementados. Controles, menus e variáveis `WithEvents` reconhecidos podem aparecer com a indicação **Sem eventos implementados**. Um array de controles aparece uma vez. Os acessores aparecem em entradas separadas, como `Total (Get)` e `Total (Let)`.
+
+A IDE reconhece `Sub`, `Function` e `Property Get`, `Let` e `Set`, inclusive com assinaturas continuadas. A associação de eventos é textual e usa o prefixo do nome da `Sub`. Rotinas com associação ambígua ficam em **(Geral)**, assim como as rotinas de um designer cuja raiz não foi reconhecida. As rotinas dos vários ramos de compilação condicional podem aparecer juntas, pois a IDE não avalia as diretivas.
+
+A navegação usa o rascunho atual da aba em memória. Ela não consulta metadados de bibliotecas COM, não gera código de eventos e não grava arquivos.
 
 ## Pesquisar e substituir no projeto
 
@@ -68,14 +92,16 @@ Ainda existe uma janela de corrida entre a última conferência e a substituiç�
 ## Validação
 
 ```powershell
-npm test
-npm run typecheck
-npm run build
+npm run verify
 npm start
 ```
+
+O comando `npm run verify` executa os testes, a checagem de tipos e o build. Use `npm start` para abrir o build e seguir os roteiros de validação no Windows.
 
 O [pacote de abas e Salvar todos](spec/abas-e-salvar-todos/README.md) contém os requisitos e a matriz de validação integrada. O roteiro usa cópias descartáveis de projetos e grupos VB6.
 
 O [pacote de pesquisa e substituição](spec/pesquisa-e-substituicao/README.md) reúne os requisitos, e a [matriz de validação da pesquisa](spec/pesquisa-e-substituicao/05-validacao-integrada.md) descreve os cenários desktop com um grupo VB6 descartável.
+
+O [pacote de navegação por procedimentos](spec/navegacao-por-procedimentos/README.md) reúne os requisitos. A [matriz de validação da navegação](spec/navegacao-por-procedimentos/05-validacao-integrada.md) cobre os saltos, os atalhos e a preservação dos fontes em um projeto VB6 descartável.
 
 O [pacote de edição e salvamento](spec/edicao-e-salvamento/README.md) contém os requisitos e o roteiro de validação. O [pacote do explorador](spec/explorador-vb6/README.md) registra a entrega inicial. Para novas mudanças, siga o [fluxo de trabalho do projeto](AGENTS.md).
