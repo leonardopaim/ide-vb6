@@ -15,6 +15,7 @@ export interface TabSession {
   readonly activeKey: string | undefined
   readonly activeTab: OpenTab | undefined
   /** Read errors reject. A request from a cleared catalog resolves to undefined. */
+  openIfCurrent(file: SourceFile, key: string, text: string, current: () => boolean, beforeActivate?: () => void): Promise<OpenTab | undefined>
   open(file: SourceFile): Promise<OpenTab | undefined>
   activate(key: string): boolean
   close(tab: OpenTab): boolean
@@ -80,7 +81,7 @@ export function createTabSession(readSource: EditingWorkspaceApi['readSource']):
   function enqueueRead(
     current: Catalog,
     id: string,
-    accept: (source: SourceDocument) => OpenTab,
+    accept: (source: SourceDocument) => OpenTab | undefined,
     interpretation?: Interpretation,
     stillRelevant = () => true,
   ): Promise<OpenTab | undefined> {
@@ -98,6 +99,33 @@ export function createTabSession(readSource: EditingWorkspaceApi['readSource']):
     // Later reads must still run after a failure. A new catalog gets its own queue.
     current.tail = result.then(() => undefined, () => undefined)
     return result
+  }
+
+  function register(current: Catalog, file: SourceFile, source: SourceDocument, order: number) {
+    const tab: SessionTab = shallowReactive({
+      key: source.documentKey,
+      file,
+      ids: [file.id],
+      model: createModel(file.id, source),
+      get generation() { return this.model.generation },
+      get document() { return this.model.document },
+    })
+    current.tabsById.set(file.id, tab)
+    select(tab, order, [...view.value.tabs, tab])
+    return tab
+  }
+
+  // A inspeção de F12 não autoriza trocar de aba se a origem ou o destino mudou.
+  function openIfCurrent(file: SourceFile, key: string, text: string, current: () => boolean, beforeActivate?: () => void) {
+    const owner = catalog
+    const order = selection
+    const valid = () => order === selection && !owner.tabsById.has(file.id) &&
+      !owner.pending.has(file.id) && !view.value.tabs.some(tab => tab.key === key) && current()
+    return enqueueRead(owner, file.id, source => {
+      if (source.documentKey !== key || source.text.replace(/\r\n?/g, '\n') !== text) return
+      beforeActivate?.()
+      return register(owner, file, source, ++selection)
+    }, undefined, valid)
   }
 
   function open(file: SourceFile): Promise<OpenTab | undefined> {
@@ -126,17 +154,7 @@ export function createTabSession(readSource: EditingWorkspaceApi['readSource']):
           return existing
         }
 
-        const tab: SessionTab = shallowReactive({
-          key: source.documentKey,
-          file,
-          ids: [file.id],
-          model: createModel(file.id, source),
-          get generation() { return this.model.generation },
-          get document() { return this.model.document },
-        })
-        current.tabsById.set(file.id, tab)
-        select(tab, request.selection, [...view.value.tabs, tab])
-        return tab
+        return register(current, file, source, request.selection)
       }).finally(() => current.pending.delete(file.id)),
     }
     current.pending.set(file.id, request)
@@ -189,6 +207,7 @@ export function createTabSession(readSource: EditingWorkspaceApi['readSource']):
     get activeKey() { return view.value.activeKey },
     get activeTab() { return view.value.tabs.find((tab) => tab.key === view.value.activeKey) },
     open,
+    openIfCurrent,
     activate,
     close,
     reopen,
