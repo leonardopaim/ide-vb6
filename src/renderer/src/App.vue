@@ -3,6 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, s
 import type { editor } from 'monaco-editor/editor/editor.api.js'
 import type { Interpretation, SourceEol, SourceFile, Workspace } from '../../shared/workspace.ts'
 import CodeViewer from './CodeViewer.vue'
+import DefinitionPicker from './DefinitionPicker.vue'
+import { createDefinitionController } from './definition-controller.ts'
+import type { DefinitionScope } from './definition-types.ts'
 import { buildTarget } from '../../shared/build-target.ts'
 import type { DraftChoice } from './document-state.ts'
 import ProcedureBar from './ProcedureBar.vue'
@@ -93,6 +96,21 @@ const procedures = createProcedureController({
   locked: () => tabSelectionBlocked.value || loading.value,
 })
 
+const definitionScope = shallowRef<DefinitionScope>({ kind: 'active' })
+const grouped = computed(() => /\.vbg$/i.test(workspace.value?.path ?? ''))
+const definitions = createDefinitionController({
+  session,
+  workspace: () => workspace.value,
+  viewer: () => viewer.value,
+  inspect: id => window.workspace.inspectSource(id),
+  locked: () => transitionBlocked.value,
+})
+function changeScope(scope: DefinitionScope) {
+  definitions.cancel()
+  definitionScope.value = scope
+}
+
+watch(workspace, () => changeScope({ kind: 'active' }))
 watch(() => tabs.value.map(tab => [tab.key, tab.generation, tab.document.editVersion]), search.invalidateChanged)
 
 function formatError(error: unknown): string {
@@ -313,6 +331,22 @@ async function openProcedureList(event: KeyboardEvent): Promise<void> {
 }
 
 function onShortcut(event: KeyboardEvent): void {
+  const editorTarget = event.target instanceof Element && event.target.closest('.code-viewer') &&
+    !event.target.closest('.find-widget')
+  const back = event.altKey && event.key === 'ArrowLeft'
+  const go = !event.altKey && event.key === 'F12'
+  const escape = !event.altKey && event.key === 'Escape' && definitions.busy.value
+  if (!event.ctrlKey && !event.metaKey && !event.shiftKey && editorTarget && (go || back || escape)) {
+    if (event.isComposing || document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.repeat || transitionBlocked.value) return
+    if (escape) definitions.cancel()
+    else if (back) void definitions.back()
+    else void definitions.goToDefinition(definitionScope.value)
+    return
+  }
+  if (definitions.candidates.value.length) return
   if (!event.ctrlKey || event.altKey || event.metaKey) return
   const key = event.key.toLowerCase()
   if (event.shiftKey && key === 'o') {
@@ -504,11 +538,16 @@ onBeforeUnmount(() => {
             <button v-if="draft.failure.code === 'conflict'" type="button" class="secondary-button"
               data-testid="reload-source" :disabled="transitionBlocked" @click="reopenSource('conflict')">Recarregar do disco…</button>
           </div>
+          <DefinitionPicker :scope="definitionScope" :projects="workspace?.projects ?? []" :grouped="grouped"
+            :locked="transitionBlocked" :can-back="definitions.canBack.value" :busy="definitions.busy.value"
+            :partial="definitions.partial.value" :notice="definitions.notice.value" :candidates="definitions.candidates.value"
+            @go="definitions.goToDefinition(definitionScope)" @back="definitions.back" @scope="changeScope"
+            @choose="definitions.choose" @cancel="definitions.cancel" />
           <ProcedureBar ref="procedureBar" :index="procedures.index.value" :context="procedures.context.value"
             :locked="tabSelectionBlocked || loading || (!!active && !procedures.index.value)"
             @navigate="procedures.navigate" />
           <CodeViewer ref="viewer" :tabs="tabs" :active-key="active.key" :locked="locked"
-            @tab-change="onEdit" @cursor-position="procedures.cursor" />
+            @tab-change="onEdit" @cursor-position="procedures.cursor" @selection-changed="definitions.selectionChanged" />
         </div>
         <div v-else ref="emptyArea" class="empty-area" tabindex="-1">
           <div v-if="!workspace" class="empty-message">

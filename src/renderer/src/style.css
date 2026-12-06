@@ -307,7 +307,13 @@ kbd { color: #a8c9bb; font-size: 11px; }
 .dialog-actions { flex-wrap: wrap; justify-content: flex-end; }
 
 @media (max-height: 550px) {
-  .workbench { min-height: min(16rem, 55vh); }
+  .workbench { min-height: min(17.5rem, 56vh); }
   .editor-pane { overflow: auto; }
+  .editor-header { padding: 3px 10px; }
+  .editor-header .secondary-button { min-height: 26px; padding-block: 2px; }
   .code-viewer { min-height: 4.5rem; }
+}
+
+@media (max-width: 900px) {
+  .definition-bar kbd { display: none; }
 }

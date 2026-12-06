@@ -8,6 +8,8 @@ import { createEditorModels } from './editor-models.ts'
 import { sameStamp, stampOf } from './procedure-controller.ts'
 import type { DocumentStamp, ProcedureCursorEvent, ProcedurePosition } from './procedure-types.ts'
 import type { OpenTab } from './tab-session.ts'
+import type { DefinitionOrigin } from './definition-types.ts'
+import type { Workspace } from '../../shared/workspace.ts'
 import type { SearchEdit, SearchHit } from '../../shared/search.ts'
 
 const props = defineProps<{
@@ -16,6 +18,7 @@ const props = defineProps<{
   activeKey?: string
 }>()
 const emit = defineEmits<{
+  'selection-changed': []
   'cursor-position': [event: ProcedureCursorEvent]
   'tab-change': [key: string, generation: number, text: string, event: editor.IModelContentChangedEvent,
     previousVersion: number, version: number]
@@ -56,6 +59,7 @@ function createSourceModel(text: string): editor.ITextModel {
 
 let syncing = false
 let cursorListener: { dispose(): void } | undefined
+let selectionListener: { dispose(): void } | undefined
 
 function attachedTab() {
   const tab = props.tabs.find(item => item.key === props.activeKey)
@@ -88,6 +92,24 @@ function revealProcedure(stamp: DocumentStamp, position: ProcedurePosition): boo
       !Number.isInteger(column) || column < 1 || column > active.model.getLineMaxColumn(lineNumber)) return false
   viewer.setPosition(position)
   viewer.revealLineInCenterIfOutsideViewport(lineNumber)
+  viewer.focus()
+  return true
+}
+
+function captureDefinitionOrigin(catalog: Workspace): DefinitionOrigin | null {
+  const active = attachedTab()
+  const position = viewer?.getPosition()
+  const viewState = viewer?.saveViewState()
+  if (!active || !position || !viewState || props.locked) return null
+  return { catalog, stamp: active.stamp, position, viewState }
+}
+
+function restoreDefinitionOrigin(origin: DefinitionOrigin): boolean {
+  const active = attachedTab()
+  if (!viewer || props.locked || !active || !sameStamp(origin.stamp, active.stamp)) return false
+  // O cabeçalho pode mudar de altura antes de o ResizeObserver do Monaco rodar.
+  viewer.layout(container.value?.getBoundingClientRect())
+  viewer.restoreViewState(origin.viewState)
   viewer.focus()
   return true
 }
@@ -131,7 +153,10 @@ function applySearchEdits(key: string, generation: number, edits: readonly Searc
   return true
 }
 
-defineExpose({ selectedText, matches, revealSearchHit, applySearchEdits, revealProcedure })
+defineExpose({
+  selectedText, matches, revealSearchHit, applySearchEdits, revealProcedure,
+  captureDefinitionOrigin, restoreDefinitionOrigin, revealDefinition: revealProcedure,
+})
 
 onMounted(() => {
   if (!container.value) return
@@ -152,6 +177,9 @@ onMounted(() => {
   })
   viewer = instance
   cursorListener = instance.onDidChangeCursorPosition(publishCursor)
+  selectionListener = instance.onDidChangeCursorSelection(() => {
+    if (attachedTab()) emit('selection-changed')
+  })
   models = createEditorModels<editor.ITextModel, editor.ICodeEditorViewState, editor.IModelContentChangedEvent>({
     createModel: createSourceModel,
     setModel: (model) => instance.setModel(model),
@@ -173,6 +201,7 @@ watch(() => props.locked, (locked) => {
 
 onBeforeUnmount(() => {
   cursorListener?.dispose()
+  selectionListener?.dispose()
   models?.dispose()
   viewer?.dispose()
 })

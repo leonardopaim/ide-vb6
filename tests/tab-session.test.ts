@@ -333,3 +333,41 @@ test('Vue observa abas, seleção e edição rasa sem DOM, inclusive ao substitu
     stop()
   }
 })
+
+test('F12 não ativa nem registra destino vencido ou texto alterado', async () => {
+  const read = pendingRead()
+  const session = createTabSession(async id => id === 'b' ? read.promise : source(id))
+  const a = await opened(session.open(file('a')))
+  let current = true
+  const opening = session.openIfCurrent(file('b'), 'b', 'b', () => current)
+  await setImmediate()
+  current = false
+  read.resolve(source('b'))
+  assert.equal(await opening, undefined)
+  assert.equal(await session.openIfCurrent(file('b'), 'b', 'outra versão', () => true), undefined)
+  assert.equal(await session.openIfCurrent(file('b'), 'outro destino', 'b', () => true), undefined)
+  assert.deepEqual(session.tabs, [a])
+  assert.equal(session.activeTab, a)
+})
+
+test('F12 deixa a abertura manual concorrente decidir a seleção', async () => {
+  const read = pendingRead()
+  const session = createTabSession(async id => id === 'b' ? read.promise : source(id))
+  await opened(session.open(file('a')))
+  const opening = session.openIfCurrent(file('b'), 'b', 'b', () => true)
+  await setImmediate()
+  const manual = session.open(file('c'))
+  read.resolve(source('b'))
+  assert.equal(await opening, undefined)
+  assert.equal(await opened(manual), session.activeTab)
+  assert.deepEqual(session.tabs.map(t => t.key), ['a', 'c'])
+})
+
+test('F12 aceita quebras normalizadas e não relê uma aba por alias', async () => {
+  let reads = 0
+  const session = createTabSession(async () => { reads++; return source('shared', 'rev', 'a\r\nb') })
+  const tab = await opened(session.openIfCurrent(file('a'), 'shared', 'a\nb', () => true))
+  assert.equal(tab.document.text, 'a\nb')
+  assert.equal(await session.openIfCurrent(file('alias'), 'shared', 'a\nb', () => true), undefined)
+  assert.equal(reads, 1)
+})
