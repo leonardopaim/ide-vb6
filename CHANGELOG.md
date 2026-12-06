@@ -1,5 +1,28 @@
 # Histórico de versões
 
+## 0.3.0
+
+### Ir para definição e voltar
+
+- Posicione o cursor sobre um nome e pressione **F12** para localizar rotinas, propriedades, parâmetros, variáveis, constantes, tipos e seus membros. A busca considera as alterações ainda não salvas nas abas abertas.
+- Em grupos `.vbg`, a busca começa no projeto da aba ativa. Use **Escopo da definição** para escolher outro projeto ou pesquisar em todos.
+- Quando houver mais de uma definição, escolha pela lista com projeto, arquivo, tipo e linha. Se algum arquivo não puder ser lido, a IDE avisa e pede confirmação mesmo quando há um único resultado.
+- Pressione **Alt+Esquerda** para voltar à posição anterior com a seleção e a rolagem preservadas, inclusive entre abas.
+
+### Limites conhecidos
+
+A busca analisa o texto dos fontes do catálogo e não consulta bibliotecas COM. O histórico guarda até 50 posições em memória, ignora origens de abas fechadas, editadas ou reinterpretadas e é limpo ao trocar de projeto ou grupo.
+
+### Como executar
+
+Esta versão distribui o código-fonte, sem instalador. No Windows com Node.js 24, execute na pasta do projeto.
+
+```powershell
+npm ci
+npm run build
+npm start
+```
+
 ## 0.2.0
 
 ### Navegação no editor
