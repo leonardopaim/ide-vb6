@@ -5,6 +5,8 @@ import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import 'monaco-editor/editor/contrib/find/browser/findController.js'
 import 'monaco-editor/languages/definitions/vb/register.js'
 import { createEditorModels } from './editor-models.ts'
+import { sameStamp, stampOf } from './procedure-controller.ts'
+import type { DocumentStamp, ProcedureCursorEvent, ProcedurePosition } from './procedure-types.ts'
 import type { OpenTab } from './tab-session.ts'
 import type { SearchEdit, SearchHit } from '../../shared/search.ts'
 
@@ -14,6 +16,7 @@ const props = defineProps<{
   activeKey?: string
 }>()
 const emit = defineEmits<{
+  'cursor-position': [event: ProcedureCursorEvent]
   'tab-change': [key: string, generation: number, text: string, event: editor.IModelContentChangedEvent,
     previousVersion: number, version: number]
 }>()
@@ -51,8 +54,42 @@ function createSourceModel(text: string): editor.ITextModel {
   return model
 }
 
+let syncing = false
+let cursorListener: { dispose(): void } | undefined
+
+function attachedTab() {
+  const tab = props.tabs.find(item => item.key === props.activeKey)
+  if (!tab || !models || !viewer || syncing) return
+  const model = models.lookup(tab.key, tab.generation)
+  if (model && model === viewer.getModel()) return { stamp: stampOf(tab), model }
+}
+
+function publishCursor() {
+  const active = attachedTab()
+  const position = viewer?.getPosition()
+  if (active && position) emit('cursor-position', { stamp: active.stamp, position })
+}
+
 function syncModels(): void {
-  models?.sync(props.tabs, props.activeKey)
+  syncing = true
+  try {
+    models?.sync(props.tabs, props.activeKey)
+  } finally {
+    syncing = false
+  }
+  publishCursor()
+}
+
+function revealProcedure(stamp: DocumentStamp, position: ProcedurePosition): boolean {
+  const active = attachedTab()
+  if (!active || props.locked || !viewer || !sameStamp(stamp, active.stamp)) return false
+  const { lineNumber, column } = position
+  if (!Number.isInteger(lineNumber) || lineNumber < 1 || lineNumber > active.model.getLineCount() ||
+      !Number.isInteger(column) || column < 1 || column > active.model.getLineMaxColumn(lineNumber)) return false
+  viewer.setPosition(position)
+  viewer.revealLineInCenterIfOutsideViewport(lineNumber)
+  viewer.focus()
+  return true
 }
 
 function selectedText(): string | undefined {
@@ -94,7 +131,7 @@ function applySearchEdits(key: string, generation: number, edits: readonly Searc
   return true
 }
 
-defineExpose({ selectedText, matches, revealSearchHit, applySearchEdits })
+defineExpose({ selectedText, matches, revealSearchHit, applySearchEdits, revealProcedure })
 
 onMounted(() => {
   if (!container.value) return
@@ -114,6 +151,7 @@ onMounted(() => {
     scrollBeyondLastLine: false,
   })
   viewer = instance
+  cursorListener = instance.onDidChangeCursorPosition(publishCursor)
   models = createEditorModels<editor.ITextModel, editor.ICodeEditorViewState, editor.IModelContentChangedEvent>({
     createModel: createSourceModel,
     setModel: (model) => instance.setModel(model),
@@ -126,12 +164,15 @@ onMounted(() => {
 })
 
 watch(() => [props.tabs.map((tab) => [tab.key, tab.generation]), props.activeKey], syncModels)
+watch(() => props.tabs.find(tab => tab.key === props.activeKey)?.document.editVersion,
+  publishCursor, { flush: 'post' })
 
 watch(() => props.locked, (locked) => {
   viewer?.updateOptions({ readOnly: locked, domReadOnly: locked })
 })
 
 onBeforeUnmount(() => {
+  cursorListener?.dispose()
   models?.dispose()
   viewer?.dispose()
 })

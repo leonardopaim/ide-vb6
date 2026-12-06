@@ -4,6 +4,8 @@ import type { editor } from 'monaco-editor/editor/editor.api.js'
 import type { Interpretation, SourceEol, SourceFile, Workspace } from '../../shared/workspace.ts'
 import CodeViewer from './CodeViewer.vue'
 import type { DraftChoice } from './document-state.ts'
+import ProcedureBar from './ProcedureBar.vue'
+import { createProcedureController } from './procedure-controller.ts'
 import { saveTabs } from './save-tabs.ts'
 import SearchPanel from './SearchPanel.vue'
 import { createSearchController } from './search-controller.ts'
@@ -34,6 +36,7 @@ const sourceError = ref('')
 const reopenErrors = shallowReactive(new Map<OpenTab, string>())
 const transitionNotice = ref('')
 const viewer = ref<InstanceType<typeof CodeViewer>>()
+const procedureBar = ref<InstanceType<typeof ProcedureBar>>()
 const searchPanel = ref<InstanceType<typeof SearchPanel>>()
 const searchButton = ref<HTMLButtonElement>()
 const searchVisible = ref(false)
@@ -76,6 +79,13 @@ const alternateEncoding = computed<Interpretation | undefined>(() => {
   const state = draft.value
   if (!state || state.bom) return undefined
   return state.encoding === 'UTF-8' ? 'Windows-1252' : 'UTF-8'
+})
+
+const procedures = createProcedureController({
+  tabs: () => tabs.value,
+  active: () => active.value,
+  viewer: () => viewer.value,
+  locked: () => tabSelectionBlocked.value || loading.value,
 })
 
 watch(() => tabs.value.map(tab => [tab.key, tab.generation, tab.document.editVersion]), search.invalidateChanged)
@@ -275,14 +285,39 @@ function hideSearch(): void {
   searchButton.value?.focus()
 }
 
+function procedureShortcutBlocked(target: EventTarget | null): boolean {
+  return tabSelectionBlocked.value || loading.value || !!document.querySelector('dialog[open]') ||
+    (target instanceof Element && !!target.closest('select, .search-panel input, .code-viewer .find-widget'))
+}
+
+async function openProcedureList(event: KeyboardEvent): Promise<void> {
+  const tab = active.value
+  if (!tab || event.isComposing || procedureShortcutBlocked(event.target)) return
+  const generation = tab.generation
+  const editVersion = tab.document.editVersion
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.repeat || !procedures.flush()) return
+
+  await nextTick()
+  if (mounted && active.value === tab && tab.generation === generation && tab.document.editVersion === editVersion &&
+      !procedureShortcutBlocked(document.activeElement)) {
+    procedureBar.value?.openQuickList()
+  }
+}
+
 function onShortcut(event: KeyboardEvent): void {
   if (!event.ctrlKey || event.altKey || event.metaKey) return
   const key = event.key.toLowerCase()
+  if (event.shiftKey && key === 'o') {
+    void openProcedureList(event)
+    return
+  }
   const searchShortcut = event.shiftKey && (key === 'f' || key === 'h')
   if (!searchShortcut && key !== 's' && (event.shiftKey || (key !== 'o' && key !== 'w'))) return
   event.preventDefault()
   event.stopPropagation()
-  if (event.repeat || choice.value || searchPreview.value) return
+  if (event.repeat || choice.value || searchPreview.value || document.querySelector('.procedure-dialog[open]')) return
   if (searchShortcut) void showSearch(key === 'h')
   else if (key === 'o') void openWorkspace()
   else if (key === 'w') {
@@ -423,7 +458,11 @@ onBeforeUnmount(() => {
             <button v-if="draft.failure.code === 'conflict'" type="button" class="secondary-button"
               data-testid="reload-source" :disabled="transitionBlocked" @click="reopenSource('conflict')">Recarregar do disco…</button>
           </div>
-          <CodeViewer ref="viewer" :tabs="tabs" :active-key="active.key" :locked="locked" @tab-change="onEdit" />
+          <ProcedureBar ref="procedureBar" :index="procedures.index.value" :context="procedures.context.value"
+            :locked="tabSelectionBlocked || loading || (!!active && !procedures.index.value)"
+            @navigate="procedures.navigate" />
+          <CodeViewer ref="viewer" :tabs="tabs" :active-key="active.key" :locked="locked"
+            @tab-change="onEdit" @cursor-position="procedures.cursor" />
         </div>
         <div v-else ref="emptyArea" class="empty-area" tabindex="-1">
           <div v-if="!workspace" class="empty-message">

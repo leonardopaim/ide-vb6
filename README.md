@@ -27,6 +27,19 @@ Se uma gravação falhar durante o lote, a IDE continua com os outros arquivos. 
 
 A escrita é restrita aos fontes do catálogo ativo. Manifestos `.vbp` e `.vbg` e recursos binários, como `.frx` e `.ctx`, ficam intactos. O aplicativo permite edição textual dos blocos de designer. Criação de arquivos, **Salvar como**, gravação automática, designer visual e compilação VB6 ficam fora do escopo.
 
+## Navegar por objetos e procedimentos
+
+Com um fonte aberto, use a barra acima do código ou abra a lista rápida.
+
+1. Na barra, escolha um **Objeto** para filtrar os destinos. Use **Tab** para passar de **Objeto** a **Procedimento** e a **Ir**. Ao escolher um procedimento, o cursor vai para o início do identificador e o foco volta ao editor. O botão **Ir** leva novamente ao destino selecionado. A barra acompanha a posição do cursor.
+2. Com o foco no editor, pressione **Ctrl+Shift+O**. A lista **Ir para procedimento** reúne as rotinas da aba ativa, independentemente do objeto escolhido na barra. Digite parte do nome da rotina, do objeto ou do tipo de procedimento. Use **↑** e **↓** para percorrer os resultados e **Enter** para ir à declaração. Use **Esc** para cancelar e voltar ao foco anterior, preservando a posição, a seleção e a rolagem. **Ctrl+O** continua abrindo projetos e grupos.
+
+**(Geral)** reúne as rotinas sem associação a um evento e oferece **(Declarações)** para ir ao início das declarações. Nos demais objetos, a lista mostra os eventos implementados. Controles, menus e variáveis `WithEvents` reconhecidos podem aparecer com a indicação **Sem eventos implementados**. Um array de controles aparece uma vez. Os acessores aparecem em entradas separadas, como `Total (Get)` e `Total (Let)`.
+
+A IDE reconhece `Sub`, `Function` e `Property Get`, `Let` e `Set`, inclusive com assinaturas continuadas. A associação de eventos é textual e usa o prefixo do nome da `Sub`. Rotinas com associação ambígua ficam em **(Geral)**, assim como as rotinas de um designer cuja raiz não foi reconhecida. As rotinas dos vários ramos de compilação condicional podem aparecer juntas, pois a IDE não avalia as diretivas.
+
+A navegação usa o rascunho atual da aba em memória. Ela não consulta metadados de bibliotecas COM, não gera código de eventos e não grava arquivos.
+
 ## Pesquisar e substituir no projeto
 
 Clique em **Pesquisar** ou pressione **Ctrl+Shift+F** para abrir o painel de pesquisa. Use **Substituir** ou **Ctrl+Shift+H** para mostrar também o campo **Reposição**. No Monaco, **Ctrl+F** e **Ctrl+H** continuam pesquisando e substituindo na aba ativa.
@@ -68,14 +81,16 @@ Ainda existe uma janela de corrida entre a última conferência e a substituiç�
 ## Validação
 
 ```powershell
-npm test
-npm run typecheck
-npm run build
+npm run verify
 npm start
 ```
+
+O comando `npm run verify` executa os testes, a checagem de tipos e o build. Use `npm start` para abrir o build e seguir os roteiros de validação no Windows.
 
 O [pacote de abas e Salvar todos](spec/abas-e-salvar-todos/README.md) contém os requisitos e a matriz de validação integrada. O roteiro usa cópias descartáveis de projetos e grupos VB6.
 
 O [pacote de pesquisa e substituição](spec/pesquisa-e-substituicao/README.md) reúne os requisitos, e a [matriz de validação da pesquisa](spec/pesquisa-e-substituicao/05-validacao-integrada.md) descreve os cenários desktop com um grupo VB6 descartável.
+
+O [pacote de navegação por procedimentos](spec/navegacao-por-procedimentos/README.md) reúne os requisitos. A [matriz de validação da navegação](spec/navegacao-por-procedimentos/05-validacao-integrada.md) cobre os saltos, os atalhos e a preservação dos fontes em um projeto VB6 descartável.
 
 O [pacote de edição e salvamento](spec/edicao-e-salvamento/README.md) contém os requisitos e o roteiro de validação. O [pacote do explorador](spec/explorador-vb6/README.md) registra a entrega inicial. Para novas mudanças, siga o [fluxo de trabalho do projeto](AGENTS.md).

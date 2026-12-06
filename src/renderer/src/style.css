@@ -77,6 +77,10 @@ button:disabled { opacity: .6; cursor: default; }
 .toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
 kbd { color: #a8c9bb; font-size: 11px; }
 
+@media (max-width: 800px) {
+  .toolbar-actions kbd { display: none; }
+}
+
 .secondary-button {
   flex-shrink: 0;
   min-height: 32px;
@@ -287,3 +291,9 @@ kbd { color: #a8c9bb; font-size: 11px; }
 }
 .draft-files li + li { margin-top: 4px; }
 .dialog-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+@media (max-height: 550px) {
+  .workbench { min-height: min(16rem, 55vh); }
+  .editor-pane { overflow: auto; }
+  .code-viewer { min-height: 4.5rem; }
+}
