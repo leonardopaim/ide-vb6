@@ -4,6 +4,7 @@ import type {
 } from './procedure-types.ts'
 
 const remComment = /^\s*(?:[0-9]+[ \t]+)?Rem(?=[ \t:]|$)/i
+const inlineRemPrefix = /^\s*(?:[0-9]+[ \t]+)?(?:(?:If|ElseIf)\b.*\b(?:Then|Else)|Else)[ \t]+$/i
 const attribute = /^Attribute(?:[ \t]+|$)/i
 const nameAttribute = /^Attribute[ \t]+VB_Name(?=[ \t]*(?:=|$))/i
 const version = /^VERSION[ \t]+\d+(?:\.\d+)?(?:[ \t]+CLASS)?(?:[ \t]|$)/i
@@ -16,7 +17,15 @@ const conditionalDirective = /^#(?:If|ElseIf|Else|End[ \t]+If)\b/i
 const routineHeader = /^((?:(?:Public|Private|Friend|Static)[ \t]+)*)(Sub|Function|Property[ \t]+(?:Get|Let|Set))[ \t]+([\p{L}_][\p{L}\p{M}\p{N}_]*[$%&!#@]?)/diu
 const routineEnd = /^End[ \t]+(Sub|Function|Property)$/i
 const pendingModifiers = /^(?:(?:Public|Private|Friend|Static)[ \t]+)*(?:Public|Private|Friend|Static|Declare)$/i
-const numericDateLiteral = /#[ \t]*[0-9][0-9/., \t:-]*(?:(?:AM|PM)[ \t]*)?#/iy
+const pendingDeclarationModifiers = /^(?:(?:Public|Private|Friend|Global|Static|Dim|WithEvents)[ \t]+)*(?:Public|Private|Friend|Global|Static|Dim|WithEvents)$/i
+const dateLiteral = /#(?=[^#\r\n]*[0-9])(?:[0-9/., \t:-]|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|AM|PM)\b)+#(?![\p{L}\p{M}\p{N}_])/iuy
+
+export function dateLiteralEnd(text: string, offset: number): number | undefined {
+  // Um # junto a um identificador ou um número pode ser um sufixo de tipo.
+  if (/[\p{L}\p{M}\p{N}_]$/u.test(text.slice(Math.max(0, offset - 2), offset))) return
+  dateLiteral.lastIndex = offset
+  if (dateLiteral.test(text)) return dateLiteral.lastIndex
+}
 
 interface PhysicalStatement {
   text: string
@@ -44,8 +53,12 @@ function* physicalStatements(line: string): IterableIterator<PhysicalStatement> 
       end = offset
       break
     } else if (!quoted && char === '#') {
-      numericDateLiteral.lastIndex = offset
-      if (numericDateLiteral.test(line)) offset = numericDateLiteral.lastIndex - 1
+      const dateEnd = dateLiteralEnd(line, offset)
+      if (dateEnd !== undefined) offset = dateEnd - 1
+    } else if (!quoted && (char === 'r' || char === 'R') &&
+        remComment.test(line.slice(offset)) && inlineRemPrefix.test(line.slice(start, offset))) {
+      end = offset
+      break
     } else if (!quoted && char === ':' && line[offset + 1] !== '=') {
       yield { text: line.slice(start, offset), column: start + 1, continues: false }
       start = offset + 1
@@ -133,7 +146,9 @@ function logicalCodeLine(text: string, segments: LogicalCodeSegment[]): LogicalC
   return { text, segments, range: { start, end } }
 }
 
-function* logicalCodeLines(lines: readonly string[], codeStart: number): IterableIterator<LogicalCodeLine> {
+function* logicalCodeLines(
+  lines: readonly string[], codeStart: number, startsDeclaration?: (text: string) => boolean,
+): IterableIterator<LogicalCodeLine> {
   let text = ''
   let segments: LogicalCodeSegment[] = []
   for (let offset = codeStart; offset < lines.length; offset++) {
@@ -141,7 +156,8 @@ function* logicalCodeLines(lines: readonly string[], codeStart: number): Iterabl
       const content = part.text.trim()
       // Durante uma edição, um sublinhado pendente pode preceder uma instrução independente.
       if (segments.length && (routineEnd.test(content) || conditionalDirective.test(content) ||
-          attribute.test(content) || (routineHeader.test(content) && !pendingModifiers.test(text)))) {
+          attribute.test(content) || (routineHeader.test(content) && !pendingModifiers.test(text)) ||
+          (startsDeclaration?.(content) && !pendingDeclarationModifiers.test(text)))) {
         yield logicalCodeLine(text, segments)
         text = ''
         segments = []
@@ -162,7 +178,20 @@ function* logicalCodeLines(lines: readonly string[], codeStart: number): Iterabl
   if (segments.length) yield logicalCodeLine(text, segments)
 }
 
+export function procedureSource(
+  input: Pick<ProcedureInput, 'text' | 'kind'>, startsDeclaration?: (text: string) => boolean,
+) {
+  const lines = input.text.split('\n')
+  const { codeStart, designer } = persistedHeader(lines, input.kind)
+  return { lines, designer, statements: logicalCodeLines(lines, codeStart, startsDeclaration) }
+}
+
 type ProcedureHeader = Omit<ScannedProcedure, 'range'>
+
+export function positionInLogicalLine(line: LogicalCodeLine, index: number): ProcedurePosition {
+  const segment = line.segments.find(({ offset, length }) => offset <= index && index < offset + length)!
+  return { lineNumber: segment.position.lineNumber, column: segment.position.column + index - segment.offset }
+}
 
 function readProcedureHeader(line: LogicalCodeLine): ProcedureHeader | undefined {
   const match = routineHeader.exec(line.text)
@@ -175,11 +204,7 @@ function readProcedureHeader(line: LogicalCodeLine): ProcedureHeader | undefined
   const kind = match[2].toLowerCase().replace(/[ \t]+/g, '-') as ProcedureKind
   const name = match[3]
   const [nameOffset] = match.indices![3]
-  const segment = line.segments.find(({ offset, length }) => offset <= nameOffset && nameOffset < offset + length)!
-  const namePosition = {
-    lineNumber: segment.position.lineNumber,
-    column: segment.position.column + nameOffset - segment.offset,
-  }
+  const namePosition = positionInLogicalLine(line, nameOffset)
   return {
     id: [kind, namePosition.lineNumber, namePosition.column].join(':'),
     name,
@@ -195,9 +220,13 @@ function previousPosition(lines: readonly string[], position: ProcedurePosition)
   return endOfLine(lines, position.lineNumber - 1)
 }
 
-export function scanProcedures(input: ProcedureInput): ProcedureScan {
-  const lines = input.text.split('\n')
-  const { codeStart, designer } = persistedHeader(lines, input.kind)
+interface ScanProcedureOptions {
+  startsDeclaration?(text: string): boolean
+  onHeaderAttribute?(line: LogicalCodeLine): void
+}
+
+export function scanProcedures(input: ProcedureInput, options?: ScanProcedureOptions): ProcedureScan {
+  const { lines, designer, statements } = procedureSource(input, options?.startsDeclaration)
   const codeLines: LogicalCodeLine[] = []
   const procedures: ScannedProcedure[] = []
   let declarations: ProcedurePosition | undefined
@@ -209,8 +238,11 @@ export function scanProcedures(input: ProcedureInput): ProcedureScan {
     active = undefined
   }
 
-  for (const line of logicalCodeLines(lines, codeStart)) {
-    if (attribute.test(line.text)) continue
+  for (const line of statements) {
+    if (attribute.test(line.text)) {
+      if (!codeLines.length) options?.onHeaderAttribute?.(line)
+      continue
+    }
     codeLines.push(line)
     if (!conditionalDirective.test(line.text)) declarations ??= line.range.start
 
